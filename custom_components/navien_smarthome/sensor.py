@@ -10,7 +10,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import PERCENTAGE, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -42,6 +42,27 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = []
+    # 공기질 엔티티는 서버가 값을 준 항목만 만든다. 시작 순간 첫 `/air-sensor` 응답이
+    # 비거나 기기가 아직 연결 전이면 sensor_kinds 가 비어서 하나도 안 생기고, 예전에는
+    # 다시 만들 기회가 없었다(재시작·다시 불러오기 전까지 영구히 '사용 불가').
+    # 그래서 만든 것을 기억하고, 폴링마다 새로 생긴 항목을 추가한다.
+    created_air: set[tuple[str, str]] = set()
+
+    def air_entities(airone: AironeDevice) -> list[SensorEntity]:
+        # 에어모니터가 등록돼 있으면 **그 기기 카드에** 붙인다. 앱에서도 별도
+        # 부속이고, 본체 카드에 다 몰아넣으면 목록이 길어져 읽기 어렵다.
+        monitor = airone.air_monitors[0] if airone.air_monitors else None
+        out: list[SensorEntity] = []
+        for kind in airone.sensor_kinds:
+            if (airone.device_id, kind) in created_air:
+                continue
+            created_air.add((airone.device_id, kind))
+            if monitor is not None:
+                out.append(AironeMonitorSensor(coordinator, airone, monitor, kind))
+            else:
+                out.append(AironeAirSensor(coordinator, airone, kind))
+        return out
+
     for device in (coordinator.data or {}).values():
         entities.append(NavienSmartModeSensor(coordinator, device))
         entities.append(NavienSmartErrorSensor(coordinator, device))
@@ -55,15 +76,7 @@ async def async_setup_entry(
             for key, label, table in LEGACY_EXTRA_FIELDS.values():
                 entities.append(AironeLegacySensor(coordinator, airone, key, label, table))
         # 공기질은 서버가 실제로 값을 준 항목만 만든다. 목록을 미리 정하지 않는다.
-        #
-        # 에어모니터가 등록돼 있으면 **그 기기 카드에** 붙인다. 앱에서도 별도
-        # 부속이고, 본체 카드에 다 몰아넣으면 목록이 길어져 읽기 어렵다.
-        monitor = airone.air_monitors[0] if airone.air_monitors else None
-        for kind in airone.sensor_kinds:
-            if monitor is not None:
-                entities.append(AironeMonitorSensor(coordinator, airone, monitor, kind))
-            else:
-                entities.append(AironeAirSensor(coordinator, airone, kind))
+        entities.extend(air_entities(airone))
         # 개수는 메타데이터에서 온다. 잔량은 상태에서 오지만, 엔티티는 MQTT 가
         # 붙기 전에 만들어지므로 상태로 세면 하나도 안 생긴다.
         entities.extend(
@@ -72,6 +85,15 @@ async def async_setup_entry(
         )
 
     async_add_entities(entities)
+
+    @callback
+    def add_late_air_sensors() -> None:
+        """시작 뒤에 처음 값이 온 공기질 항목을 추가한다(폴링마다 불림, 이미 만든 것은 건너뜀)."""
+        late = [entity for airone in coordinator.airone.values() for entity in air_entities(airone)]
+        if late:
+            async_add_entities(late)
+
+    entry.async_on_unload(coordinator.async_add_listener(add_late_air_sensors))
     async_track_boilers(
         hass, entry, coordinator, lambda b: boiler_sensors(coordinator, b), async_add_entities
     )

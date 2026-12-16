@@ -105,7 +105,7 @@ TOPIC_PREFIX: Final = {SERVICE_MATE: "mate", SERVICE_AIRONE: "airone"}
 # (`status/start`), 현재 상태(`status`). 설정은 바뀌지 않는다. 형식은 APK 로
 # 확인했다 (`BoilerConstants.boilerMqttPayload`, `HomeViewModel.getDeviceStart`).
 #
-# 봉투는 modelCode 로만 갈린다. 각방 Hi(120)와 도트(001)는 모양이 달라 묻지 않는다.
+# 봉투는 modelCode 로만 갈린다. 도트(001)는 v0.29.1 부터 묻기만 한다 (아래).
 # NRM-35D 각방(011)은 묻는다 (v0.21.4) — 앱이 NR-35/40D 와 **같은 봉투**로 상태를
 # 묻는다 (`boilerNR35SeriesMqttPayload`). 방 비트문자열은 제어 때만 붙는다. 응답의
 # `status` 는 방마다 하나씩 든 목록이다 (`GetStatusDataNRM35`).
@@ -118,8 +118,10 @@ BOILER_NR35_MODELS: Final = frozenset({"002", "003", "011"})  # NR-35/40D · NRM
 # 제어는 아직 열지 않는다 — 방을 고르는 `roomUseSetting` 을 실기기로 확인하지 않았다.
 BOILER_HI_MODELS: Final = frozenset({"120"})
 # **상태만 물어 자료를 모으는 기종** (v0.27.1). 엔티티는 만들지 않는다 — 값 체계를 모를 때.
-# 120 이 v0.27.1 에 여기서 시작해 v0.28.0 에 `BOILER_HI_MODELS` 로 옮겨갔다. 지금은 비어 있다.
-BOILER_PROBE_ONLY_MODELS: Final = frozenset()
+# 120 이 v0.27.1 에 여기서 시작해 v0.28.0 에 `BOILER_HI_MODELS` 로 옮겨갔다.
+# 도트(NR-30D, 001)는 v0.29.1 부터 묻는다 (#38). 앱 봉투 `RequestControlDotWifi` 는
+# NR-35D 봉투와 키가 같다(protocolVersion · command 없음) — `boilerNR30SeriesMqttPayload`.
+BOILER_PROBE_ONLY_MODELS: Final = frozenset({"001"})
 # NR-6x 와 같은 봉투(protocolVersion · command · deviceType)를 쓰는 기종
 BOILER_MGPP_ENVELOPE_MODELS: Final = BOILER_MGPP_MODELS | BOILER_HI_MODELS
 # (요청, 응답, command)
