@@ -15,6 +15,7 @@
 | `002` `003` | NR-35D · NR-40D | ℃ 그대로 | dict |
 | `011` | NRM-35D 각방 | ℃ 그대로(0.5칸 소수) | 방마다 하나씩 든 list |
 | `120` | NRM-65D 각방 Hi | ℃×2 | dict, 방은 `status.rooms` list |
+| `001` | NR-30D 도트 | ℃ 그대로 | dict, 모드 번호가 다르다 |
 
 NR-6x 의 ×2 는 `actualInsideTemperature`(×10)와 대조해 확인했다 (#20: 45 ↔ 225).
 """
@@ -25,10 +26,22 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from .const import BOILER_HI_MODELS, BOILER_MGPP_MODELS, BOILER_MODE_NAMES, BOILER_MODE_OFF
+from .const import (
+    BOILER_DOT_MODELS,
+    BOILER_DOT_MODES,
+    BOILER_HI_MODELS,
+    BOILER_MGPP_MODELS,
+    BOILER_MODE_NAMES,
+    BOILER_MODE_OFF,
+)
 
 # 각방. 상태가 방 목록으로 온다 (`GetStatusDataNRM35`, Hi 는 `status.rooms`).
 MULTI_ROOM_MODELS = frozenset({"011"}) | BOILER_HI_MODELS
+
+# 도트는 기능 목록에 `{이름}Use` 가 없다. 제보자가 실기기로 동작을 확인한 것만 지원으로 본다 (#38).
+DOT_SUPPORTED = frozenset({"inside", "ondol", "goout", "hotWater", "hotWaterTemperatureSetting"})
+# `{이름}Use` 의 이름 → 도트가 보내는 간격 키 (`{접두}TemperatureIncrementUnitType`)
+DOT_INCREMENT = {"inside": "inside", "ondol": "ondol", "hotWaterTemperatureSetting": "hotWater"}
 
 
 def _number(value: Any) -> float | None:
@@ -93,6 +106,10 @@ class BoilerDevice:
         return self.model_code in BOILER_HI_MODELS
 
     @property
+    def is_dot(self) -> bool:
+        return self.model_code in BOILER_DOT_MODELS
+
+    @property
     def scale(self) -> float:
         return 2.0 if self.is_mgpp or self.is_hi else 1.0
 
@@ -115,7 +132,7 @@ class BoilerDevice:
         """
         if self.is_mgpp or self.is_hi:
             return self.encode(celsius)  # 각방 Hi 도 ℃×2 소수 (앱: "20" · "120" 같은 갈래)
-        if _number(self.feature.get(f"{use}Use")) == 2:
+        if self.step_for(use) == 0.5:
             return round(celsius * 2) / 2
         return int(round(celsius))
 
@@ -126,6 +143,11 @@ class BoilerDevice:
         (`SmartTokControlFragment`, 2.10.4). v0.28.0 까지는 NR-6x 온돌을 1℃ 로 고정해
         두었는데, #29 가 NR-67D(`ondolUse` 2)에서 43.5℃ 설정이 그대로 동작함을 확인했다.
         """
+        if self.is_dot:
+            # 도트는 간격을 직접 준다 (앱 `hotWaterTemperatureIncrementUnitType` 0.5 비교)
+            prefix = DOT_INCREMENT.get(use, use)
+            unit = _number(self.feature.get(f"{prefix}TemperatureIncrementUnitType"))
+            return 0.5 if unit == 0.5 else 1.0
         return 0.5 if _number(self.feature.get(f"{use}Use")) == 2 else 1.0
 
     # -- 기능 --------------------------------------------------------------
@@ -136,6 +158,8 @@ class BoilerDevice:
         2 는 지원, 4 는 단 조절로 쓰인다. NR-40D 의 3 은 앱 코드에 비교가 없다 —
         1 이 아니므로 지원으로 본다(추정). 기능 목록이 아직 없으면 False.
         """
+        if self.is_dot:
+            return bool(self.feature) and name in DOT_SUPPORTED
         use = _number(self.feature.get(f"{name}Use"))
         return use is not None and use != 1
 
@@ -168,7 +192,12 @@ class BoilerDevice:
     @property
     def operation_mode(self) -> int | None:
         number = _number(self.status.get("operationMode"))
-        return None if number is None else int(number)
+        if number is None:
+            return None
+        if self.is_dot:
+            # 우리 번호로 옮긴다. 모르는 값은 기존 번호와 겹치지 않게 100 을 더해 둔다 — `알 수 없음(10N)`
+            return BOILER_DOT_MODES.get(int(number), 100 + int(number))
+        return int(number)
 
     @property
     def is_on(self) -> bool | None:

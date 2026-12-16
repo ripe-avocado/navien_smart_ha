@@ -85,16 +85,16 @@ fake = SimpleNamespace(raw_devices=[
     boiler("003", deviceSeq=8, deviceId="AABBCCDDEEFF0001"),
     boiler("011", deviceSeq=13, deviceId="AABBCCDDEEFF0002"),  # NRM-35D 각방 — NR35 봉투
     boiler("120", deviceSeq=9),                        # 각방 Hi — v0.28.0 부터 센서
-    boiler("001", deviceSeq=10),                       # 도트 — 묻기만 (v0.29.1, #38)
+    boiler("001", deviceSeq=10, deviceId="AABBCCDDEEFF"),  # 도트 — MAC 12자, v0.30.0 부터 센서 (#38)
     boiler("20", deviceSeq=11, deviceId="SHORT"),      # deviceId 를 못 쪼갠다
     {"deviceSeq": 12, "serviceCode": 200, "modelCode": "20", "deviceId": DEVICE_ID},
 ])
 targets = NavienSmartCoordinator.boiler_targets.fget(fake)
-r.ok([t["deviceSeq"] for t in targets] == [7, 8, 13, 9], f"20 · 003 · 011 · 120 을 묻는다 (120 은 v0.28.0): {[t['deviceSeq'] for t in targets]}")
+r.ok([t["deviceSeq"] for t in targets] == [7, 8, 13, 9, 10],
+     f"20 · 003 · 011 · 120 · 001 을 묻는다 (001 은 v0.30.0): {[t['deviceSeq'] for t in targets]}")
 fake.boiler_targets = targets
 asked = NavienSmartCoordinator.boiler_probe_targets.fget(fake)
-r.ok([t["deviceSeq"] for t in asked] == [7, 8, 13, 9, 10],
-     f"도트(001)는 묻기만 한다 — 엔티티 대상엔 없다: {[t['deviceSeq'] for t in asked]}")
+r.ok(asked == targets, "묻기만 하는 기종은 지금 없다")
 
 body, _ = body_for("001", coord_mod.BOILER_REQ_START)
 p = body["payload"]

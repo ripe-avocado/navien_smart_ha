@@ -40,6 +40,7 @@ from .const import (
     AIRONE_TOPIC_FMT,
     AIRONE_UPDATE_INTERVAL_SECONDS,
     BOILER_CONTROL_MODELS,
+    BOILER_DOT_MODELS,
     BOILER_EXPERIMENTAL_MODELS,
     BOILER_KEEP_FIRST,
     BOILER_KEEP_MESSAGES,
@@ -82,6 +83,11 @@ def _as_int(value: Any) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _boiler_id_length(raw: dict[str, Any]) -> int:
+    """`deviceId` 최소 길이. 보통 MAC 12 + `additionalValue` 4 = 16, 도트는 MAC 만 12 다 (#38)."""
+    return 12 if raw.get("modelCode") in BOILER_DOT_MODELS else 16
 
 
 def _key_map(raw: dict[str, Any], depth: int = 5) -> str:
@@ -653,8 +659,9 @@ class NavienSmartCoordinator(DataUpdateCoordinator[dict[str, NavienDevice]]):
             raw
             for raw in self.raw_devices
             if raw.get("serviceCode") == SERVICE_BOILER
-            and raw.get("modelCode") in BOILER_MGPP_MODELS | BOILER_NR35_MODELS | BOILER_HI_MODELS
-            and len(raw.get("deviceId") or "") >= 16
+            and raw.get("modelCode")
+            in BOILER_MGPP_MODELS | BOILER_NR35_MODELS | BOILER_HI_MODELS | BOILER_DOT_MODELS
+            and len(raw.get("deviceId") or "") >= _boiler_id_length(raw)
         ]
 
     @property
@@ -670,7 +677,7 @@ class NavienSmartCoordinator(DataUpdateCoordinator[dict[str, NavienDevice]]):
             for raw in self.raw_devices
             if raw.get("serviceCode") == SERVICE_BOILER
             and raw.get("modelCode") in BOILER_PROBE_ONLY_MODELS
-            and len(raw.get("deviceId") or "") >= 16
+            and len(raw.get("deviceId") or "") >= _boiler_id_length(raw)
         ]
 
     def _boiler_record(self, device_id: str) -> dict[str, list[dict[str, Any]]]:

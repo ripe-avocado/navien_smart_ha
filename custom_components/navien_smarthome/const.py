@@ -119,9 +119,17 @@ BOILER_NR35_MODELS: Final = frozenset({"002", "003", "011"})  # NR-35/40D · NRM
 BOILER_HI_MODELS: Final = frozenset({"120"})
 # **상태만 물어 자료를 모으는 기종** (v0.27.1). 엔티티는 만들지 않는다 — 값 체계를 모를 때.
 # 120 이 v0.27.1 에 여기서 시작해 v0.28.0 에 `BOILER_HI_MODELS` 로 옮겨갔다.
-# 도트(NR-30D, 001)는 v0.29.1 부터 묻는다 (#38). 앱 봉투 `RequestControlDotWifi` 는
-# NR-35D 봉투와 키가 같다(protocolVersion · command 없음) — `boilerNR30SeriesMqttPayload`.
-BOILER_PROBE_ONLY_MODELS: Final = frozenset({"001"})
+# 도트(NR-30D, 001)는 v0.29.1 에 여기서 시작해 v0.30.0 에 `BOILER_DOT_MODELS` 로 옮겨갔다.
+BOILER_PROBE_ONLY_MODELS: Final = frozenset()
+# **도트 (NR-30D, 001)** — v0.30.0 부터 상태 · 제어(실험) (#38). 앱 봉투 `RequestControlDotWifi`
+# 는 NR-35D 봉투와 키가 같다(protocolVersion · command 없음, `boilerNR30SeriesMqttPayload`).
+# 값은 ℃ 그대로. 다른 점 셋 — 제보자가 실기기로 확인했다.
+# - `deviceId` 가 12자(MAC 만)다. `additionalValue` 가 없다
+# - 기능 목록에 `{이름}Use` 가 없고 간격만 온다 (`{이름}TemperatureIncrementUnitType`, 0.5 · 1)
+# - `operationMode` 번호가 다르다 (`BOILER_DOT_MODES`)
+BOILER_DOT_MODELS: Final = frozenset({"001"})
+# 도트 `operationMode` → 우리 번호. 1 꺼짐 · 2 외출 · 3 실내 · 4 온돌 · 8 온수전용 (#38 실측).
+BOILER_DOT_MODES: Final = {1: 1, 2: 4, 3: 5, 4: 6, 8: 10}
 # NR-6x 와 같은 봉투(protocolVersion · command · deviceType)를 쓰는 기종
 BOILER_MGPP_ENVELOPE_MODELS: Final = BOILER_MGPP_MODELS | BOILER_HI_MODELS
 # (요청, 응답, command)
@@ -158,7 +166,8 @@ BOILER_NR40D_MODEL: Final = "003"
 # 기본 제어로 옮겼고, NR-35D 는 아직 확인한 사람이 없다.
 # 각방(011)은 방 비트문자열이 붙어 아직 열지 않는다.
 # 각방 Hi(120) 방별 제어도 실험으로 연다 (v0.29.0, #34) — 앱 코드로 확인, 실기기 확인 전.
-BOILER_EXPERIMENTAL_MODELS: Final = frozenset({"002", "120"})
+# 도트(001)도 실험으로 연다 (v0.30.0, #38) — 제보자가 고친 코드로 확인, 배포본 확인 전.
+BOILER_EXPERIMENTAL_MODELS: Final = frozenset({"001", "002", "120"})
 CONF_BOILER_CONTROL_EXPERIMENTAL: Final = "boiler_control_experimental"
 # 이 시간 동안 보일러에게서 아무 메시지도 없으면 상태를 한 번 묻는다. 상태가
 # 바뀌면 보일러가 알아서 보내므로(#20) 평소에는 묻지 않는다. 매트 폴링 주기와 같다.
