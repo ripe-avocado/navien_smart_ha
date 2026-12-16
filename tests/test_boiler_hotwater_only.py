@@ -10,7 +10,7 @@ from harness import Report
 
 from navien_smarthome.boiler import BoilerDevice  # noqa: E402
 from navien_smarthome.climate import BoilerThermostat  # noqa: E402
-from navien_smarthome.const import BOILER_CMD_HOTWATER_ONLY  # noqa: E402
+from navien_smarthome.const import BOILER_CMD_DAY_CYCLE, BOILER_CMD_HOTWATER_ONLY, BOILER_CMD_TIME_CYCLE  # noqa: E402
 
 r = Report()
 
@@ -76,5 +76,25 @@ r.ok("온수전용" not in thermostat(nr6)._presets, "NR-6x 는 운전 모드 4 
 nohot = BoilerDevice(raw("A1B2C3D4E5F60006", "003", "NR-40D"))
 nohot.apply_response({"feature": {"insideUse": 3, "hotWaterUse": 1}})
 r.ok("온수전용" not in thermostat(nohot)._presets, "온수 미지원(hotWaterUse 1)이면 없음")
+
+r.section("NR-35D 반복예약 · 24시간예약 (#37)")
+nr35 = BoilerDevice(raw("A1B2C3D4E5F60007", "002", "NR-35D"))
+nr35.apply_response({"feature": {"powerUse": 2, "gooutUse": 2, "insideUse": 2, "ondolUse": 2, "hotWaterUse": 2,
+                                 "timeCycleReservationUse": 2, "dayCycleReservationUse": 2}})
+nr35.apply_response({"status": {"operationMode": 8, "timeCycleReservationSettingHour": 6,
+                                "timeCycleReservationSettingMinute": 30,
+                                "dayCycleReservationSetting": "000001000000000000000000"}})
+t35 = thermostat(nr35)
+r.ok(t35._presets == ["실내난방", "온돌난방", "외출", "온수전용", "반복예약", "24시간예약"], f"프리셋: {t35._presets}")
+r.ok(t35.preset_mode == "24시간예약", "운전 모드 8 이면 「24시간예약」")
+asyncio.run(t35.async_set_preset_mode("24시간예약"))
+r.ok(calls[-1] == (BOILER_CMD_DAY_CYCLE, ["000001000000000000000000"]), f"저장된 시간표 그대로: {calls[-1]}")
+asyncio.run(t35.async_set_preset_mode("반복예약"))
+r.ok(calls[-1] == (BOILER_CMD_TIME_CYCLE, [6, 30]), f"저장된 시 · 분 그대로: {calls[-1]}")
+r.ok(BOILER_CMD_DAY_CYCLE == ("day-cycle-reservation", 33554440)
+     and BOILER_CMD_TIME_CYCLE == ("time-cycle-reservation", 33554439), "앱의 mode 이름 · command")
+nr40.feature.update(timeCycleReservationUse=2, dayCycleReservationUse=2)
+r.ok("24시간예약" not in thermostat(nr40)._presets and "반복예약" not in thermostat(nr40)._presets,
+     "NR-40D 에는 아직 열지 않는다")
 
 sys.exit(r.finish())

@@ -30,14 +30,19 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import NavienSmartConfigEntry
 from .boiler import BoilerDevice
 from .const import (
+    BOILER_CMD_DAY_CYCLE,
     BOILER_CMD_GOOUT,
     BOILER_CMD_HOTWATER_ONLY,
     BOILER_CMD_INSIDE,
     BOILER_CMD_ONDOL,
     BOILER_CMD_POWER_OFF,
     BOILER_CMD_POWER_ON,
+    BOILER_CMD_TIME_CYCLE,
+    BOILER_MODE_DAY_CYCLE,
     BOILER_MODE_GOOUT,
     BOILER_MODE_HOTWATER_ONLY,
+    BOILER_MODE_TIME_CYCLE,
+    BOILER_RESERVATION_PRESET_MODELS,
     BOILER_MODE_INSIDE,
     BOILER_MODE_OFF,
     BOILER_MODE_ONDOL,
@@ -294,6 +299,9 @@ _BOILER_PRESETS = (
     # NR-35D · NR-40D 만 (v0.28.2, #35). NR-6x 는 운전 모드 4 가 외출 · 온수전용을 함께
     # 뜻해 갈래가 달라 열지 않는다 (`_presets_for`).
     ("온수전용", "hotWater", BOILER_MODE_HOTWATER_ONLY),
+    # NR-35D 만 (v0.30.0 베타, #37). 저장된 예약 값 그대로 그 모드로 바꾼다 — 시간표는 앱에서.
+    ("반복예약", "timeCycleReservation", BOILER_MODE_TIME_CYCLE),
+    ("24시간예약", "dayCycleReservation", BOILER_MODE_DAY_CYCLE),
 )
 
 
@@ -319,6 +327,10 @@ class BoilerThermostat(BoilerEntity, ClimateEntity):
             for name, use, mode in _BOILER_PRESETS
             if boiler.supports(use)
             and not (mode == BOILER_MODE_HOTWATER_ONLY and boiler.is_mgpp)
+            and not (
+                mode in (BOILER_MODE_TIME_CYCLE, BOILER_MODE_DAY_CYCLE)
+                and boiler.model_code not in BOILER_RESERVATION_PRESET_MODELS
+            )
         ]
         features = (
             ClimateEntityFeature.TARGET_TEMPERATURE
@@ -462,6 +474,19 @@ class BoilerThermostat(BoilerEntity, ClimateEntity):
                 raise HomeAssistantError("온수 설정값을 아직 받지 못했습니다.")
             param = float(raw) if boiler.step_for("hotWaterTemperatureSetting") == 0.5 else int(raw)
             await self.coordinator.async_boiler_control(boiler, BOILER_CMD_HOTWATER_ONLY, [param])
+            return
+        if preset_mode == "반복예약":
+            hour = boiler.status.get("timeCycleReservationSettingHour")
+            minute = boiler.status.get("timeCycleReservationSettingMinute")
+            if not all(isinstance(v, int) and not isinstance(v, bool) for v in (hour, minute)):
+                raise HomeAssistantError("반복예약 설정값을 아직 받지 못했습니다.")
+            await self.coordinator.async_boiler_control(boiler, BOILER_CMD_TIME_CYCLE, [hour, minute])
+            return
+        if preset_mode == "24시간예약":
+            table = boiler.status.get("dayCycleReservationSetting")
+            if not (isinstance(table, str) and len(table) == 24):
+                raise HomeAssistantError("24시간예약 시간표를 아직 받지 못했습니다.")
+            await self.coordinator.async_boiler_control(boiler, BOILER_CMD_DAY_CYCLE, [table])
             return
         # 모드를 바꿀 때는 그 모드의 **지금 설정값**을 싣는다. 기종마다 싣는 모양이
         # 달라(NR-6x ×2 소수 · NR-40D ℃ 정수) ℃ 로 읽어 다시 바꾼다.

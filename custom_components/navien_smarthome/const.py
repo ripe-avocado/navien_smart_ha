@@ -174,6 +174,8 @@ BOILER_MODE_GOOUT: Final = 4
 BOILER_MODE_INSIDE: Final = 5
 BOILER_MODE_ONDOL: Final = 6
 BOILER_MODE_HOTWATER_ONLY: Final = 10
+BOILER_MODE_TIME_CYCLE: Final = 7
+BOILER_MODE_DAY_CYCLE: Final = 8
 BOILER_MODE_NAMES: Final = {
     1: "꺼짐",
     4: "외출",
@@ -195,6 +197,13 @@ BOILER_CMD_HOTWATER: Final = ("hotwater-temperature", 33554443)
 # 온수전용 (v0.28.2, #35). 앱이 지금 온수 설정값을 param 에 싣는다 — Use 2 면 소수, 아니면 정수
 # (`SmartTokControlFragment` 3711, `ControlRequestMode.ONLY_HOTWATER`).
 BOILER_CMD_HOTWATER_ONLY: Final = ("only-hotwater", 33554442)
+# 반복예약 · 24시간예약 (v0.30.0 베타, #37). 앱 탭을 누르면 지금 저장된 값을 그대로 싣는다
+# (`SmartTokControlFragment` recursive_rsv_tab · rsv_24h_tab). 반복예약은 [시, 분],
+# 24시간예약은 NR-30D · NR-35D 만 [24자리 시간표] (`"000001000…"`, 켤 시간이 1).
+BOILER_CMD_TIME_CYCLE: Final = ("time-cycle-reservation", 33554439)
+BOILER_CMD_DAY_CYCLE: Final = ("day-cycle-reservation", 33554440)
+# 예약 프리셋을 여는 기종. NR-35D 만 — 실기기로 시험해 줄 사람이 있다 (#37).
+BOILER_RESERVATION_PRESET_MODELS: Final = frozenset({"002"})
 
 # --- 에어원 (환기청정) ----------------------------------------------------
 #
