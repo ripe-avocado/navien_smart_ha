@@ -91,4 +91,16 @@ r.ok(calls[-1] == (BOILER_CMD_INSIDE, [23.5]), f"실내 온도 0.5 칸: {calls[-
 asyncio.run(t.async_set_hvac_mode("heat"))
 r.ok(calls[-1] == (BOILER_CMD_POWER_ON, []), f"전원 param [] : {calls[-1]}")
 
+r.section("제어 스위치 — 기본으로 옮겼다 (v0.30.0-beta.3)")
+
+
+def can(control, experimental):
+    c = SimpleNamespace(boiler_control_enabled=control, boiler_experimental_enabled=experimental)
+    return NavienSmartCoordinator.boiler_controllable(c, dot)
+
+
+r.ok(can(True, False), "기본 스위치만 켜도 제어")
+r.ok(can(False, True), "실험 스위치로 쓰던 사람도 끊기지 않는다 (#35 와 같은 실수 막기)")
+r.ok(not can(False, False), "둘 다 끄면 상태만")
+
 sys.exit(r.finish())
