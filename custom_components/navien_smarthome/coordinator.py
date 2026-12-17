@@ -808,7 +808,7 @@ class NavienSmartCoordinator(DataUpdateCoordinator[dict[str, NavienDevice]]):
         if boiler.model_code in BOILER_GRADUATED_MODELS:
             # **실험 스위치로 쓰던 사람을 끊지 않는다** (v0.27.2, #35). v0.26.x 에서 NR-40D 는
             # 실험 스위치로 켰다. NR-6x 가 없어서 기본 스위치를 꺼 둔 사람이 v0.27.0 에서
-            # 제어를 잃었다. 둘 중 하나만 켜져 있어도 제어한다. 도트(001)도 같다 (v0.30.0-beta.3).
+            # 제어를 잃었다. 둘 중 하나만 켜져 있어도 제어한다. 도트(001)도 같다 (v0.30.0).
             return self.boiler_control_enabled or self.boiler_experimental_enabled
         if boiler.model_code in BOILER_CONTROL_MODELS:
             return self.boiler_control_enabled
