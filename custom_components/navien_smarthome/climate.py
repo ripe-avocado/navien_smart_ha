@@ -77,7 +77,12 @@ async def async_setup_entry(
         lambda b: (
             []
             if not coordinator.boiler_controllable(b)
-            # 각방 Hi 는 방마다 온도조절기 (v0.29.0). 보일러 전체 상태(`status.operationMode`)가 없다.
+            # 각방은 방마다 온도조절기 (Hi v0.29.0 · NRM-35D v0.31.0). 보일러 전체 상태가 없다.
+            else [
+                BoilerRoomParamThermostat(coordinator, b, room)
+                for room in range(1, b.room_count + 1)
+            ]
+            if b.is_room_param
             else [BoilerRoomThermostat(coordinator, b, room) for room in range(1, b.room_count + 1)]
             if b.is_hi
             else [BoilerThermostat(coordinator, b)]
@@ -305,6 +310,14 @@ _BOILER_PRESETS = (
 )
 
 
+# 속성 이름 → 상태 키. NR-35D 만 (v0.31.0, #37)
+_RESERVATION_ATTRS = (
+    ("day_cycle_reservation", "dayCycleReservationSetting"),
+    ("time_cycle_reservation_hour", "timeCycleReservationSettingHour"),
+    ("time_cycle_reservation_minute", "timeCycleReservationSettingMinute"),
+)
+
+
 class BoilerThermostat(BoilerEntity, ClimateEntity):
     """보일러 난방. 명령은 앱 코드로 확인했고, **NR-6x 두 대에서 실기기로 확인했다**
     (#20 NR-67D: 온돌 온도 · 전원 / #26 NR-60DS: 실내 · 온돌 · 외출 · 전원, 각 1~2초 안에 반영).
@@ -424,7 +437,13 @@ class BoilerThermostat(BoilerEntity, ClimateEntity):
         boiler = self.boiler
         if boiler is None:
             return None
-        return {"operation_mode": boiler.mode_name(boiler.operation_mode), "beta": True}
+        attrs = {"operation_mode": boiler.mode_name(boiler.operation_mode), "beta": True}
+        if boiler.model_code in BOILER_RESERVATION_PRESET_MODELS:
+            # 조절기에 저장된 예약 값, 받은 그대로 (v0.31.0, #37)
+            for name, key in _RESERVATION_ATTRS:
+                if (value := boiler.status.get(key)) is not None:
+                    attrs[name] = value
+        return attrs
 
     def _require(self) -> BoilerDevice:
         boiler = self.boiler
@@ -618,3 +637,37 @@ class BoilerRoomThermostat(BoilerEntity, ClimateEntity):
         if current is None:
             raise HomeAssistantError("이 방의 설정 온도를 아직 받지 못했습니다.")
         await self._send(BOILER_CMD_INSIDE, [boiler.encode_for("inside", current)])
+
+
+class BoilerRoomParamThermostat(BoilerRoomThermostat):
+    """NRM-35D 의 방 하나 (v0.31.0 실험, #40). **설정 온도와 외출/실내난방만** 바꾼다.
+
+    전원은 열지 않았다 — 1번 방(거실)이 온수를 함께 맡아, 끄면 무엇이 멈추는지 모른다.
+    꺼진 방에 난방 명령을 보내면 켜질 수 있으므로 꺼진 방에는 아무것도 보내지 않는다.
+    """
+
+    _attr_hvac_modes = [HVACMode.HEAT]
+
+    def __init__(self, coordinator: NavienSmartCoordinator, boiler: BoilerDevice, room: int) -> None:
+        super().__init__(coordinator, boiler, room)
+        features = ClimateEntityFeature.TARGET_TEMPERATURE
+        if self._presets:
+            features |= ClimateEntityFeature.PRESET_MODE
+        self._attr_supported_features = features
+
+    async def _send(self, command: tuple[str, int], param: list[Any]) -> None:
+        if self._mode() in (None, BOILER_MODE_OFF):
+            raise HomeAssistantError("이 방은 꺼져 있습니다. 앱이나 조절기에서 먼저 켜 주세요.")
+        await super()._send(command, param)
+
+    async def async_set_temperature(self, **kwargs: Any) -> None:
+        if kwargs.get(ATTR_HVAC_MODE) == HVACMode.OFF:
+            await self.async_set_hvac_mode(HVACMode.OFF)
+        if self._mode() != BOILER_MODE_INSIDE:
+            raise HomeAssistantError("이 방이 실내난방일 때만 온도를 바꿀 수 있습니다.")
+        await super().async_set_temperature(**kwargs)
+
+    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        if hvac_mode == HVACMode.HEAT and self.hvac_mode == HVACMode.HEAT:
+            return  # 이미 켜져 있다
+        raise HomeAssistantError("이 보일러의 방 전원은 아직 HA 에서 바꿀 수 없습니다.")

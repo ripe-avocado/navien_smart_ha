@@ -33,10 +33,11 @@ from .const import (
     BOILER_MGPP_MODELS,
     BOILER_MODE_NAMES,
     BOILER_MODE_OFF,
+    BOILER_ROOM_PARAM_MODELS,
 )
 
 # 각방. 상태가 방 목록으로 온다 (`GetStatusDataNRM35`, Hi 는 `status.rooms`).
-MULTI_ROOM_MODELS = frozenset({"011"}) | BOILER_HI_MODELS
+MULTI_ROOM_MODELS = BOILER_ROOM_PARAM_MODELS | BOILER_HI_MODELS
 
 # 도트는 기능 목록에 `{이름}Use` 가 없다. 제보자가 실기기로 동작을 확인한 것만 지원으로 본다 (#38).
 DOT_SUPPORTED = frozenset({"inside", "ondol", "goout", "hotWater", "hotWaterTemperatureSetting"})
@@ -104,6 +105,11 @@ class BoilerDevice:
     @property
     def is_hi(self) -> bool:
         return self.model_code in BOILER_HI_MODELS
+
+    @property
+    def is_room_param(self) -> bool:
+        """NRM-35D — 방을 `param` 첫 칸으로 고른다. 방별 온도 · 외출만 연다 (v0.31.0)."""
+        return self.model_code in BOILER_ROOM_PARAM_MODELS
 
     @property
     def is_dot(self) -> bool:
@@ -248,7 +254,7 @@ class BoilerDevice:
 
     @staticmethod
     def room_bits(ordering: int) -> str:
-        """각방 Hi 의 방 고르기 값. 1번 방 `10000000`, 2번 방 `01000000` … (앱 `hiPosition`)."""
+        """각방의 방 고르기 값. 1번 방 `10000000`, 2번 방 `01000000` … (앱 `hiPosition`)."""
         return "".join("1" if i == ordering else "0" for i in range(1, 9))
 
     def room_mode(self, ordering: int) -> int | None:

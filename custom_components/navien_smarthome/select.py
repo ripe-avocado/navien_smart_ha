@@ -86,6 +86,7 @@ async def async_setup_entry(
             [BoilerHotWaterLevelSelect(coordinator, b)]
             if coordinator.boiler_controllable(b)
             and not b.is_mgpp
+            and not b.is_room_param  # NRM-35D 온수는 아직 열지 않는다 (v0.31.0)
             and b.is_level("hotWaterTemperatureSetting")
             and b.level_range("hotWater")
             else []

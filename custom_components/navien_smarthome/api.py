@@ -29,6 +29,8 @@ from .const import (
     LEGACY_RUNNING_TO_REQUEST,
     API_URL,
     BOILER_MGPP_ENVELOPE_MODELS,
+    BOILER_ROOM_PARAM_COMMANDS,
+    BOILER_ROOM_PARAM_MODELS,
     CODE_NOT_AUTHORIZED,
     CODE_SUCCESS,
     CODE_TOKEN_EXPIRED,
@@ -537,6 +539,13 @@ class NavienSmartApi:
         code = device["modelCode"]
         device_id = device["deviceId"]
         request_name, response_name, command = request
+        if mode is not None and code in BOILER_ROOM_PARAM_MODELS:
+            # NRM-35D — 방 하나를 정확히 고른 명령만 보낸다 (v0.31.0, #40)
+            if mode not in BOILER_ROOM_PARAM_COMMANDS:
+                raise NavienSmartError(f"이 보일러에는 아직 보내지 않는 명령입니다: {mode}")
+            if room is None or not re.fullmatch("0*10*", room) or len(room) != 8:
+                raise NavienSmartError("방을 하나만 골라야 합니다.")
+            param = [room, *(param or [])]
         now = str(int(time.time() * 1000))
         inner: dict[str, Any] = {
             "macAddress": device_id[:12],

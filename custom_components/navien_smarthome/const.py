@@ -155,7 +155,6 @@ BOILER_KEEP_FIRST: Final = 5
 CONF_BOILER_CONTROL: Final = "boiler_control"
 # 제어를 열어 두는 modelCode. NR-6x 만 — 보일러가 바뀐 상태를 스스로 알려 주는
 # 것까지 확인된 계열이다 (#20, 실내조절기 조작이 수 초 안에 방송됨).
-# NR-40D·NRM-35D 는 명령 모양이 달라(각방은 방 비트문자열) 제보자 확인 뒤에 연다.
 # NR-40D(003) 는 v0.27.0 부터 여기에 든다 — #24 · #33 두 집에서 난방 · 온수 제어를 확인했다.
 # 도트(001)는 v0.30.0 부터 — #38 제보자가 베타 배포본으로 전원 · 모드 · 온도 · 온수를 모두 확인했다.
 BOILER_CONTROL_MODELS: Final = frozenset({"20", "003", "001"})
@@ -165,9 +164,9 @@ BOILER_GRADUATED_MODELS: Final = frozenset({"003", "001"})
 # 명령은 NR-40D 와 같은 코드 갈래다 — NR-6x 와 같은 `mode` 이름을 쓰되, 봉투에 `command` 가
 # 없고 온도를 ℃ 로 싣는다(`BoilerDevice.encode_for`). NR-40D 는 실기기로 확인돼 v0.27.0 에
 # 기본 제어로 옮겼고, NR-35D 는 아직 확인한 사람이 없다.
-# 각방(011)은 방 비트문자열이 붙어 아직 열지 않는다.
+# 각방 NRM-35D(011) 방별 온도 · 외출도 실험으로 연다 (v0.31.0, #40) — 앱 코드로 확인, 실기기 확인 전.
 # 각방 Hi(120) 방별 제어도 실험으로 연다 (v0.29.0, #34) — 앱 코드로 확인, 실기기 확인 전.
-BOILER_EXPERIMENTAL_MODELS: Final = frozenset({"002", "120"})
+BOILER_EXPERIMENTAL_MODELS: Final = frozenset({"002", "120", "011"})
 CONF_BOILER_CONTROL_EXPERIMENTAL: Final = "boiler_control_experimental"
 # 이 시간 동안 보일러에게서 아무 메시지도 없으면 상태를 한 번 묻는다. 상태가
 # 바뀌면 보일러가 알아서 보내므로(#20) 평소에는 묻지 않는다. 매트 폴링 주기와 같다.
@@ -211,6 +210,12 @@ BOILER_CMD_HOTWATER_ONLY: Final = ("only-hotwater", 33554442)
 # 24시간예약은 NR-30D · NR-35D 만 [24자리 시간표] (`"000001000…"`, 켤 시간이 1).
 BOILER_CMD_TIME_CYCLE: Final = ("time-cycle-reservation", 33554439)
 BOILER_CMD_DAY_CYCLE: Final = ("day-cycle-reservation", 33554440)
+# **방 고르기 값을 `param` 첫 칸에 싣는 기종** (v0.31.0, #40). NRM-35D 는 `roomUseSetting` 이
+# 없고 `["01000000", 21.5]` 처럼 싣는다 (`SmartTokControlFragment` 의 `hiDevicePosition`).
+# 빠지거나 `11111111`(전체)이면 다른 방이 바뀔 수 있어 `api.py` 가 보내기 직전에 막는다.
+BOILER_ROOM_PARAM_MODELS: Final = frozenset({"011"})
+# 그 기종에 보내도 되는 명령. 전원 · 온수 · 예약은 실기기로 확인한 뒤에 연다.
+BOILER_ROOM_PARAM_COMMANDS: Final = frozenset({BOILER_CMD_INSIDE[0], BOILER_CMD_GOOUT[0]})
 # 예약 프리셋을 여는 기종. NR-35D 만 — 실기기로 시험해 줄 사람이 있다 (#37).
 BOILER_RESERVATION_PRESET_MODELS: Final = frozenset({"002"})
 
