@@ -20,6 +20,7 @@ from typing import Any
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import NavienSmartConfigEntry
@@ -27,7 +28,9 @@ from .airone import AironeDevice
 from .boiler import BoilerDevice
 from .const import (
     AIRONE_OPTION_SLEEP,
+    BOILER_CMD_HEAT_INTENSITY,
     BOILER_CMD_HOTWATER,
+    BOILER_HEAT_INTENSITY_NAMES,
     LEVEL_STANDBY,
     MAT_VOLUME_NAMES,
     SEASON_NAMES,
@@ -89,6 +92,11 @@ async def async_setup_entry(
             and not b.is_room_param  # NRM-35D 온수는 아직 열지 않는다 (v0.31.0)
             and b.is_level("hotWaterTemperatureSetting")
             and b.level_range("hotWater")
+            else []
+        )
+        + (
+            [BoilerHeatIntensitySelect(coordinator, b)]
+            if coordinator.boiler_controllable(b) and b.has_heat_intensity
             else []
         ),
         async_add_entities,
@@ -460,3 +468,29 @@ class BoilerHotWaterLevelSelect(BoilerEntity, SelectEntity):
             return
         level = self._levels[self._attr_options.index(option)]
         await self.coordinator.async_boiler_control(boiler, BOILER_CMD_HOTWATER, [level])
+
+
+class BoilerHeatIntensitySelect(BoilerEntity, SelectEntity):
+    """난방 세기 — 약 · 중 · 강 (v0.33.0 실험, #41)."""
+
+    _attr_name = "난방 세기"
+    _attr_icon = "mdi:fire"
+    _attr_options = list(BOILER_HEAT_INTENSITY_NAMES.values())
+
+    def __init__(self, coordinator: NavienSmartCoordinator, boiler: BoilerDevice) -> None:
+        super().__init__(coordinator, boiler)
+        self._attr_unique_id = f"{boiler.device_id}_boiler_heat_intensity"
+
+    @property
+    def current_option(self) -> str | None:
+        boiler = self.boiler
+        return None if boiler is None else boiler.heat_intensity
+
+    async def async_select_option(self, option: str) -> None:
+        boiler = self.boiler
+        if boiler is None or option not in self._attr_options:
+            return
+        if not boiler.is_on:
+            raise HomeAssistantError("보일러가 꺼져 있습니다. 먼저 켜 주세요.")
+        level = next(k for k, name in BOILER_HEAT_INTENSITY_NAMES.items() if name == option)
+        await self.coordinator.async_boiler_control(boiler, BOILER_CMD_HEAT_INTENSITY, [level])

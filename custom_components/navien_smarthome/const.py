@@ -221,6 +221,12 @@ BOILER_RESERVATION_PRESET_MODELS: Final = frozenset({"002"})
 # 24시간예약 시간표 쓰기 (v0.32.0 실험, #37). 앱은 시간 칸을 누를 때마다 같은 명령에 새 24자리를
 # 싣는다 (`SmartTok24ReserveFragment` → `on24HourReserve`). 첫 글자가 0시, 마지막이 23시다.
 SERVICE_SET_DAY_CYCLE: Final = "set_day_cycle_reservation"
+# 난방 세기 (v0.33.0 실험, #41). 앱은 `heatingIntensityUse` 가 2 일 때만 이 메뉴를 보이고 1 · 2 · 3 을
+# 정수로 싣는다 (`SmartTokHeatingPowerSettingFragment`). 이름도 앱과 같다.
+BOILER_CMD_HEAT_INTENSITY: Final = ("heat-intensity", 33554445)
+BOILER_HEAT_INTENSITY_NAMES: Final = {1: "약", 2: "중", 3: "강"}
+# NR-35D 만 — 실기기로 시험해 줄 사람이 있다 (#41).
+BOILER_HEAT_INTENSITY_MODELS: Final = frozenset({"002"})
 
 # --- 에어원 (환기청정) ----------------------------------------------------
 #

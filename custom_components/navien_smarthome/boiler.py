@@ -29,6 +29,8 @@ from typing import Any
 from .const import (
     BOILER_DOT_MODELS,
     BOILER_DOT_MODES,
+    BOILER_HEAT_INTENSITY_MODELS,
+    BOILER_HEAT_INTENSITY_NAMES,
     BOILER_HI_MODELS,
     BOILER_MGPP_MODELS,
     BOILER_MODE_NAMES,
@@ -193,7 +195,20 @@ class BoilerDevice:
             return None
         return low, high
 
+    @property
+    def has_heat_intensity(self) -> bool:
+        """난방 세기를 고를 수 있는가. 앱은 `heatingIntensityUse` 가 2 일 때만 보인다 (v0.33.0, #41)."""
+        return (
+            self.model_code in BOILER_HEAT_INTENSITY_MODELS
+            and _number(self.feature.get("heatingIntensityUse")) == 2
+        )
+
     # -- 상태 --------------------------------------------------------------
+
+    @property
+    def heat_intensity(self) -> str | None:
+        """난방 세기 `약 · 중 · 강`. 모르는 값이면 None."""
+        return BOILER_HEAT_INTENSITY_NAMES.get(_number(self.status.get("heatingIntensityModeSetting")))
 
     @property
     def operation_mode(self) -> int | None:

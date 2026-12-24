@@ -463,6 +463,8 @@ def boiler_sensors(coordinator: NavienSmartCoordinator, boiler: BoilerDevice) ->
             entities.append(BoilerLevelSensor(coordinator, boiler, key, name.replace("설정 온도", "단계")))
         else:
             entities.append(BoilerTemperatureSensor(coordinator, boiler, key, name))
+    if boiler.has_heat_intensity:
+        entities.append(BoilerHeatIntensitySensor(coordinator, boiler))
     # 현재 온수 온도는 NR-6x 만 보낸다 (NR-40D status 에 없음, #24).
     if boiler.is_mgpp:
         entities.append(
@@ -494,6 +496,22 @@ class BoilerModeSensor(BoilerEntity, SensorEntity):
     def native_value(self) -> str | None:
         boiler = self.boiler
         return None if boiler is None else boiler.mode_name(boiler.operation_mode)
+
+
+class BoilerHeatIntensitySensor(BoilerEntity, SensorEntity):
+    """난방 세기 — 약 · 중 · 강 (v0.33.0, #41). 제어를 켜지 않아도 보인다."""
+
+    _attr_name = "난방 세기"
+    _attr_icon = "mdi:fire"
+
+    def __init__(self, coordinator: NavienSmartCoordinator, boiler: BoilerDevice) -> None:
+        super().__init__(coordinator, boiler)
+        self._attr_unique_id = f"{boiler.device_id}_boiler_heat_intensity"
+
+    @property
+    def native_value(self) -> str | None:
+        boiler = self.boiler
+        return None if boiler is None else boiler.heat_intensity
 
 
 class BoilerTemperatureSensor(BoilerEntity, SensorEntity):
