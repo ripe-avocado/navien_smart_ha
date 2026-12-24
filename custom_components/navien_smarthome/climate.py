@@ -13,7 +13,10 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
+
+import voluptuous as vol
 
 from homeassistant.components.climate import (
     ATTR_HVAC_MODE,
@@ -23,9 +26,13 @@ from homeassistant.components.climate import (
     HVACMode,
 )
 from homeassistant.const import UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.entity_platform import (
+    AddConfigEntryEntitiesCallback,
+    async_get_current_platform,
+)
 
 from . import NavienSmartConfigEntry
 from .boiler import BoilerDevice
@@ -47,6 +54,7 @@ from .const import (
     BOILER_MODE_OFF,
     BOILER_MODE_ONDOL,
     MODE_HEAT,
+    SERVICE_SET_DAY_CYCLE,
     ZONE_NAMES,
 )
 from .coordinator import NavienSmartCoordinator
@@ -61,6 +69,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
+    async_get_current_platform().async_register_entity_service(
+        SERVICE_SET_DAY_CYCLE, {vol.Required("schedule"): cv.string}, _async_set_day_cycle
+    )
     entities: list[NavienSmartThermostat] = []
     for device in (coordinator.data or {}).values():
         control = device.heat_control
@@ -89,6 +100,13 @@ async def async_setup_entry(
         ),
         async_add_entities,
     )
+
+
+async def _async_set_day_cycle(entity: ClimateEntity, call: ServiceCall) -> None:
+    """24시간예약 시간표 쓰기. 매트 · 각방을 골랐으면 알아볼 수 있게 거절한다."""
+    if not isinstance(entity, BoilerThermostat):
+        raise HomeAssistantError("24시간예약 시간표는 NR-35D 의 난방 온도조절기에만 쓸 수 있습니다.")
+    await entity.async_set_day_cycle(call.data["schedule"])
 
 
 class NavienSmartThermostat(NavienSmartEntity, ClimateEntity):
@@ -477,6 +495,19 @@ class BoilerThermostat(BoilerEntity, ClimateEntity):
         boiler = self._require()
         command = BOILER_CMD_POWER_OFF if hvac_mode == HVACMode.OFF else BOILER_CMD_POWER_ON
         await self.coordinator.async_boiler_control(boiler, command, [])
+
+    async def async_set_day_cycle(self, schedule: str) -> None:
+        """시간표를 바꾼다. 앱과 같은 명령이라 **24시간예약 모드로도 바뀐다** (v0.32.0, #37)."""
+        boiler = self._require()
+        if "24시간예약" not in self._presets:
+            raise HomeAssistantError("이 보일러에는 24시간예약 시간표를 쓸 수 없습니다.")
+        if not re.fullmatch("[01]{24}", schedule):
+            raise HomeAssistantError(
+                "시간표는 0시부터 23시까지 0 과 1 로 된 24자리여야 합니다. YAML 에서는 따옴표로 감싸 주세요."
+            )
+        if not boiler.is_on:
+            raise HomeAssistantError("보일러가 꺼져 있습니다. 먼저 켜 주세요.")
+        await self.coordinator.async_boiler_control(boiler, BOILER_CMD_DAY_CYCLE, [schedule])
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         boiler = self._require()

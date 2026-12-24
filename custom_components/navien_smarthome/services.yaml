@@ -1,0 +1,11 @@
+set_day_cycle_reservation:
+  target:
+    entity:
+      integration: navien_smarthome
+      domain: climate
+  fields:
+    schedule:
+      required: true
+      example: "000001110000000000011100"
+      selector:
+        text:

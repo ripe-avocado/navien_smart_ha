@@ -218,6 +218,9 @@ BOILER_ROOM_PARAM_MODELS: Final = frozenset({"011"})
 BOILER_ROOM_PARAM_COMMANDS: Final = frozenset({BOILER_CMD_INSIDE[0], BOILER_CMD_GOOUT[0]})
 # 예약 프리셋을 여는 기종. NR-35D 만 — 실기기로 시험해 줄 사람이 있다 (#37).
 BOILER_RESERVATION_PRESET_MODELS: Final = frozenset({"002"})
+# 24시간예약 시간표 쓰기 (v0.32.0 실험, #37). 앱은 시간 칸을 누를 때마다 같은 명령에 새 24자리를
+# 싣는다 (`SmartTok24ReserveFragment` → `on24HourReserve`). 첫 글자가 0시, 마지막이 23시다.
+SERVICE_SET_DAY_CYCLE: Final = "set_day_cycle_reservation"
 
 # --- 에어원 (환기청정) ----------------------------------------------------
 #

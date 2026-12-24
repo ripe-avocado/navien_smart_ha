@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 from harness import Report
 
+import navien_smarthome.climate as climate_mod  # noqa: E402
+from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 from navien_smarthome.boiler import BoilerDevice  # noqa: E402
 from navien_smarthome.climate import BoilerThermostat  # noqa: E402
-from navien_smarthome.const import BOILER_CMD_DAY_CYCLE, BOILER_CMD_HOTWATER_ONLY, BOILER_CMD_TIME_CYCLE  # noqa: E402
+from navien_smarthome.const import BOILER_CMD_DAY_CYCLE, BOILER_CMD_HOTWATER_ONLY, BOILER_CMD_TIME_CYCLE, SERVICE_SET_DAY_CYCLE  # noqa: E402
 
 r = Report()
 
@@ -96,5 +99,31 @@ r.ok(BOILER_CMD_DAY_CYCLE == ("day-cycle-reservation", 33554440)
 nr40.feature.update(timeCycleReservationUse=2, dayCycleReservationUse=2)
 r.ok("24시간예약" not in thermostat(nr40)._presets and "반복예약" not in thermostat(nr40)._presets,
      "NR-40D 에는 아직 열지 않는다")
+
+
+r.section("24시간예약 시간표 쓰기 (v0.32.0, #37)")
+
+
+def write(entity, schedule):
+    """보냈으면 그 명령, 거절했으면 None."""
+    before = len(calls)
+    try:
+        asyncio.run(climate_mod._async_set_day_cycle(entity, SimpleNamespace(data={"schedule": schedule})))
+    except HomeAssistantError:
+        return None if len(calls) == before else "거절했는데 나갔다"
+    return calls[-1]
+
+
+NEW = "100001110000000000011101"
+r.ok(write(t35, NEW) == (BOILER_CMD_DAY_CYCLE, [NEW]), "24자리를 그대로 싣는다")
+r.ok(write(t35, "0" * 24) == (BOILER_CMD_DAY_CYCLE, ["0" * 24]), "모두 끄기도 된다 (앱도 된다)")
+for bad in ("", "0" * 23, "0" * 25, "2" + "0" * 23, "０" * 24, NEW + "\n", str(0o000001110000000000011100)):
+    r.ok(write(t35, bad) is None, f"거절: {bad!r}")
+r.ok(write(thermostat(nr40), NEW) is None, "거절: NR-40D")
+r.ok(write(object(), NEW) is None, "거절: 보일러 난방이 아닌 온도조절기")
+nr35.status["operationMode"] = 1
+r.ok(write(t35, NEW) is None, "거절: 꺼진 보일러")
+services = (Path(climate_mod.__file__).parent / "services.yaml").read_text()
+r.ok(services.startswith(SERVICE_SET_DAY_CYCLE + ":"), "services.yaml 이름이 코드와 같다")
 
 sys.exit(r.finish())

@@ -59,5 +59,17 @@
         }
       }
     }
+  },
+  "services": {
+    "set_day_cycle_reservation": {
+      "name": "Set 24-hour schedule (experimental)",
+      "description": "Changes the 24-hour schedule stored on an NR-35D controller and switches the boiler to 24-hour schedule mode. Only for the NR-35D heating thermostat with experimental control enabled.",
+      "fields": {
+        "schedule": {
+          "name": "Schedule",
+          "description": "24 digits for hours 0 to 23: 1 is on, 0 is off. Quote the value in YAML."
+        }
+      }
+    }
   }
 }

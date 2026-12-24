@@ -43,7 +43,7 @@ stub("homeassistant", pkg=True)
 stub("homeassistant.helpers", pkg=True)
 stub("homeassistant.components", pkg=True)
 stub("homeassistant.util", pkg=True)
-stub("homeassistant.core", HomeAssistant=type("H", (), {}), callback=lambda f: f)
+stub("homeassistant.core", HomeAssistant=type("H", (), {}), ServiceCall=object, callback=lambda f: f)
 stub("homeassistant.util.ssl", get_default_context=lambda: None)
 stub(
     "homeassistant.config_entries",
@@ -90,7 +90,14 @@ stub(
     DataUpdateCoordinator=Base,
     UpdateFailed=type("U", (Exception,), {}),
 )
-stub("homeassistant.helpers.entity_platform", AddConfigEntryEntitiesCallback=object)
+stub(
+    "homeassistant.helpers.entity_platform",
+    AddConfigEntryEntitiesCallback=object,
+    async_get_current_platform=lambda: types.SimpleNamespace(
+        async_register_entity_service=lambda *a, **k: None
+    ),
+)
+stub("homeassistant.helpers.config_validation", string=str)
 stub(
     "homeassistant.helpers.entity",
     pkg=True,
